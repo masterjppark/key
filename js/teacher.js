@@ -158,15 +158,18 @@ function missionsOf(recs){
   });
   return got;
 }
-function renderMissions(){
-  const t = $('tMission'); if (!t || !window._rows) return;
-  // 기간 버튼과 상관없이 전체 기록으로 계산합니다 (학생 '내 배지'와 같게)
+// 기간 버튼과 상관없이 전체 기록으로 계산합니다 (학생 '내 배지'와 같게)
+function missionRows(){
   const keyOf = r => (r.cls || '') + '|' + r.num + '|' + r.name;
   const all = new Map();
   DATA.records.filter(r => inCls(r.cls)).forEach(r => { const k = keyOf(r); if (!all.has(k)) all.set(k, []); all.get(k).push(r); });
-  const rows = window._rows.map(r => ({...r, got: missionsOf(all.get(keyOf(r)) || [])}));
+  return (window._rows || []).map(r => ({...r, got: missionsOf(all.get(keyOf(r)) || [])}));
+}
+const md = d => d ? +d.slice(5, 7) + '/' + +d.slice(8) : '';
+function renderMissions(){
+  const t = $('tMission'); if (!t || !window._rows) return;
+  const rows = missionRows();
   const N = MISSIONS.length, total = Math.max(1, rows.length);
-  const md = d => d ? +d.slice(5, 7) + '/' + +d.slice(8) : '';
   const head = `<thead><tr><th>학급</th><th>번호</th><th>이름</th><th>달성</th>${MISSIONS.map(m => `<th class="m-h" title="${esc(m.name)} — ${esc(m.desc)}"><span>${m.icon}</span><small>${esc(m.name)}</small></th>`).join('')}</tr></thead>`;
   const body = rows.map(r => {
     const n = Object.keys(r.got).length;
@@ -266,6 +269,28 @@ function buildReport(){
   let extra = '';
   for (let i = FIRST; i < rows.length; i += MORE) extra += `<section class="r-page r-cont"><h2>🧒 학생별 결과 (이어서)</h2>${table(rows.slice(i, i + MORE))}</section>`;
 
+  // 🎯 미션 현황 쪽 (기간과 상관없이 지금까지 기준)
+  const mRows = missionRows(), MN = MISSIONS.length, mTotal = Math.max(1, mRows.length);
+  const mCount = MISSIONS.map(m => mRows.filter(r => r.got[m.id]).length);
+  const mAvg = mRows.length ? Math.round(mRows.reduce((a, r) => a + Object.keys(r.got).length, 0) / mRows.length * 10) / 10 : 0;
+  const mTable = (list, last) => `<table class="r-table r-mis">
+      <thead><tr>${multi ? '<th>학급</th>' : ''}<th>번호</th><th>이름</th><th>달성</th>${MISSIONS.map(m => `<th>${m.icon}<small>${esc(m.name)}</small></th>`).join('')}</tr></thead>
+      <tbody>${list.map(r => { const n = Object.keys(r.got).length; return `<tr class="${n ? '' : 'r-idle'}">
+        ${multi ? `<td>${esc(r.cls || '')}</td>` : ''}<td>${esc(r.num)}</td><td class="r-name">${esc(r.name)}</td><td><b>${n}</b><span class="r-off">/${MN}</span></td>
+        ${MISSIONS.map(m => r.got[m.id] ? `<td class="r-ok">✔<small>${md(r.got[m.id])}</small></td>` : '<td><span class="r-off">·</span></td>').join('')}</tr>`; }).join('')}</tbody>
+      ${last ? `<tfoot><tr><td colspan="${multi ? 3 : 2}">이룬 학생</td><td>${mRows.length}명</td>${mCount.map(c => `<td><b>${c}</b><small>${Math.round(c / mTotal * 100)}%</small></td>`).join('')}</tr></tfoot>` : ''}
+    </table>`;
+  // 한 쪽에 학생 32명까지, 마지막 쪽이 22명을 넘으면 미션 조건은 다음 쪽으로
+  const MPER = 32, chunks = [];
+  for (let i = 0; i < mRows.length; i += MPER) chunks.push(mRows.slice(i, i + MPER));
+  if (!chunks.length) chunks.push([]);
+  const legend = `<div class="r-box r-mlegend"><h2>📋 미션 조건 <small>✔ 아래 날짜는 처음 이룬 날</small></h2><ol>${MISSIONS.map(m => `<li><b>${m.icon} ${esc(m.name)}</b> ${esc(m.desc)}</li>`).join('')}</ol></div>`;
+  const legendAlone = chunks[chunks.length - 1].length > 22;
+  let mPages = chunks.map((list, i) => { const last = i === chunks.length - 1;
+    return `<section class="r-page ${i ? 'r-cont' : 'r-page2'}"><h2>🎯 학생 미션 현황${i ? ' (이어서)' : ` <small>학생 화면 ‘내 배지’ ${MN}개 · 기간과 상관없이 지금까지 기준 · 1명당 평균 ${mAvg}개</small>`}</h2>
+      ${mTable(list, last)}${last && !legendAlone ? legend : ''}</section>`; }).join('');
+  if (legendAlone) mPages += `<section class="r-page r-cont">${legend}</section>`;
+
   $('report').innerHTML = `
   <section class="r-page">
     <header class="r-head">
@@ -298,7 +323,7 @@ function buildReport(){
       <li>한/영 키가 안 될 때는 <b>ctrl + 스페이스 바</b>로 바꿔요. (연습·게임은 한/영 상태와 상관없이 됩니다)</li>
     </ul></div>
     <footer class="r-foot">크롬북 키보드 교실 · 구글 시트 기록을 바탕으로 만든 보고서입니다.</footer>
-  </section>`;
+  </section>${mPages}`;
 }
 $('pdfBtn').onclick = () => {
   if (!window._rows) return;
