@@ -90,7 +90,7 @@ function render(){
   const none = !clsSel, tablePanel = $('tTable').closest('.panel');
   let empty = $('tEmpty');
   if (!empty){ empty = document.createElement('div'); empty.id = 'tEmpty'; empty.className = 'panel t-empty'; empty.innerHTML = '<span>👆</span><b>학년이나 반을 골라 주세요</b><small>학년을 누르면 그 학년 전체, 반을 누르면 그 반 기록이 나와요</small>'; $('tKpis').before(empty); }
-  empty.hidden = !none; $('tKpis').hidden = none; tablePanel.hidden = none; $('csvBtn').disabled = none; $('pdfBtn').disabled = none;
+  empty.hidden = !none; $('tKpis').hidden = none; tablePanel.hidden = none; $('tMissionPanel').hidden = none; $('csvBtn').disabled = none; $('pdfBtn').disabled = none;
   if (none){ $('tDetail').hidden = true; window._rows = null; window._recs = null; return; }
   const {recs, rows} = summarize();
   const active = rows.filter(r => r.recs.length);
@@ -116,6 +116,66 @@ function render(){
   $('tTable').querySelectorAll('.name-btn').forEach(b => b.onclick = () => detail(rows[+b.dataset.i]));
   $('tDetail').hidden = true;
   window._rows = rows; window._recs = recs;
+  renderMissions();
+}
+
+// ================= 🎯 학생 미션 현황 =================
+// 학생 화면(js/site.js)의 배지 14개와 같은 조건입니다. 조건을 바꾸면 두 곳을 함께 고쳐 주세요.
+const MISSIONS = [
+  {id:'first',    icon:'🌱', name:'첫걸음',            desc:'처음으로 연습을 끝냈어요',              test:r => r.sessions >= 1},
+  {id:'home',     icon:'🏠', name:'기본자리 박사',      desc:'자리 연습 1~3단계에서 모두 별 3개',     test:r => [0,1,2].every(i => r.practice[i] >= 3)},
+  {id:'top',      icon:'⬆️', name:'윗줄 정복',          desc:'자리 연습 4단계 별 3개',               test:r => r.practice[3] >= 3},
+  {id:'bottom',   icon:'⬇️', name:'아랫줄 정복',        desc:'자리 연습 5단계 별 3개',               test:r => r.practice[4] >= 3},
+  {id:'allkeys',  icon:'👑', name:'자판 왕',            desc:'자리 연습 6단계 별 3개',               test:r => r.practice[5] >= 3},
+  {id:'perfect',  icon:'💯', name:'하나도 안 틀렸어요', desc:'정확도 100%로 끝내기',                 test:r => r.perfect >= 1},
+  {id:'word',     icon:'📖', name:'낱말 새싹',          desc:'낱말 연습을 한 번 끝내기',              test:r => Object.keys(r.words).length >= 1},
+  {id:'hard',     icon:'💪', name:'어려운 낱말 도전',   desc:'낱말 3단계(쌍자음·겹받침) 별 2개 이상', test:r => r.words[2] >= 2},
+  {id:'sentence', icon:'✍️', name:'문장 작가',          desc:'짧은 글 단계 별 2개 이상',              test:r => r.words[3] >= 2},
+  {id:'balloon',  icon:'🎈', name:'풍선 사냥꾼',        desc:'풍선 게임에서 20개 터뜨리기',           test:r => (r.games.balloon||0) >= 20},
+  {id:'mole',     icon:'🔨', name:'두더지 잡이',        desc:'두더지 게임에서 20마리 잡기',           test:r => (r.games.mole||0) >= 20},
+  {id:'train',    icon:'🚂', name:'꼬마 기관사',        desc:'낱말 기차에서 10칸 보내기',             test:r => (r.games.train||0) >= 10},
+  {id:'streak3',  icon:'🔥', name:'3일 연속',           desc:'3일 연달아 연습하기',                   test:r => r.maxStreak >= 3},
+  {id:'days7',    icon:'📅', name:'꾸준왕',             desc:'7일 넘게 연습하기',                     test:r => r.days.length >= 7},
+];
+const ymd = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+// 한 학생의 모든 기록을 시간 순서로 쌓으며, 미션을 처음 이룬 날을 찾습니다
+function missionsOf(recs){
+  const s = {sessions:0, practice:{}, words:{}, games:{}, perfect:0, days:[], maxStreak:0}, got = {};
+  let run = 0, prev = null;
+  recs.slice().sort((a,b) => new Date(a.time) - new Date(b.time)).forEach(x => {
+    const d = ymd(x.time), st = +x.stage, stars = +x.stars || 0;
+    s.sessions++;
+    if (!s.days.includes(d)){
+      s.days.push(d);
+      const gap = prev ? Math.round((new Date(d) - new Date(prev)) / 864e5) : 0;
+      run = gap === 1 ? run + 1 : 1; prev = d; s.maxStreak = Math.max(s.maxStreak, run);
+    }
+    if (x.activity === 'practice') s.practice[st] = Math.max(s.practice[st] || 0, stars);
+    else if (x.activity === 'words') s.words[st] = Math.max(s.words[st] || 0, stars);
+    else if (x.activity) s.games[x.activity] = Math.max(s.games[x.activity] || 0, +x.score || 0);
+    if (+x.acc === 100 && (x.activity === 'practice' || x.activity === 'words')) s.perfect++;
+    MISSIONS.forEach(m => { if (!got[m.id] && m.test(s)) got[m.id] = d; });
+  });
+  return got;
+}
+function renderMissions(){
+  const t = $('tMission'); if (!t || !window._rows) return;
+  // 기간 버튼과 상관없이 전체 기록으로 계산합니다 (학생 '내 배지'와 같게)
+  const keyOf = r => (r.cls || '') + '|' + r.num + '|' + r.name;
+  const all = new Map();
+  DATA.records.filter(r => inCls(r.cls)).forEach(r => { const k = keyOf(r); if (!all.has(k)) all.set(k, []); all.get(k).push(r); });
+  const rows = window._rows.map(r => ({...r, got: missionsOf(all.get(keyOf(r)) || [])}));
+  const N = MISSIONS.length, total = Math.max(1, rows.length);
+  const md = d => d ? +d.slice(5, 7) + '/' + +d.slice(8) : '';
+  const head = `<thead><tr><th>학급</th><th>번호</th><th>이름</th><th>달성</th>${MISSIONS.map(m => `<th class="m-h" title="${esc(m.name)} — ${esc(m.desc)}"><span>${m.icon}</span><small>${esc(m.name)}</small></th>`).join('')}</tr></thead>`;
+  const body = rows.map(r => {
+    const n = Object.keys(r.got).length;
+    return `<tr class="${n ? '' : 'idle'}"><td>${esc(r.cls || '')}</td><td>${esc(r.num)}</td><td><b>${esc(r.name)}</b></td>
+      <td><div class="m-prog" title="${n}/${N}"><i style="width:${Math.round(n / N * 100)}%"></i></div><small class="m-n">${n}/${N}</small></td>
+      ${MISSIONS.map(m => r.got[m.id] ? `<td class="m-c got" title="${esc(m.name)} · ${md(r.got[m.id])} 달성">${m.icon}<small>${md(r.got[m.id])}</small></td>` : `<td class="m-c" title="${esc(m.name)} — 아직">·</td>`).join('')}</tr>`;
+  }).join('');
+  const foot = `<tfoot><tr><td colspan="3"><b>미션을 이룬 학생</b></td><td>${rows.length}명 중</td>${MISSIONS.map(m => { const c = rows.filter(r => r.got[m.id]).length; return `<td class="m-sum"><b>${c}</b><small>${Math.round(c / total * 100)}%</small></td>`; }).join('')}</tr></tfoot>`;
+  t.innerHTML = head + '<tbody>' + body + '</tbody>' + foot;
 }
 
 function detail(r){
