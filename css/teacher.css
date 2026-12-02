@@ -123,3 +123,18 @@ body.show-report .r-page{background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.12);m
 .t-empty b{font-size:22px;font-weight:850}
 .t-empty small{color:var(--muted);font-size:15px}
 .t-actions .toggle:disabled{opacity:.45;cursor:not-allowed}
+
+/* 🎯 학생 미션 현황 */
+#tMissionPanel{margin-top:18px}
+.t-mission th.m-h{min-width:54px;line-height:1.15}
+.t-mission th.m-h span{display:block;font-size:20px}
+.t-mission th.m-h small{display:block;font-size:10.5px;font-weight:600;white-space:normal;max-width:62px;margin:2px auto 0}
+.t-mission td.m-c{color:#c7cede;font-size:18px;line-height:1.05;padding:6px 4px}
+.t-mission td.m-c.got{background:rgba(250,204,21,.13)}
+.t-mission td.m-c small{display:block;font-size:10px;color:var(--muted);letter-spacing:0}
+.t-mission .m-prog{width:72px;height:8px;border-radius:99px;background:#e6eaf3;overflow:hidden;margin:0 auto}
+.t-mission .m-prog i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3b63f6,#22b8cf)}
+.t-mission .m-n{display:block;font-size:11.5px;color:var(--muted);margin-top:3px}
+.t-mission tfoot td{border-top:2px solid #dfe5f1;background:rgba(232,238,252,.45);font-size:13px}
+.t-mission td.m-sum small{display:block;font-size:10.5px;color:var(--muted)}
+@media print{#tMissionPanel{display:none}}
