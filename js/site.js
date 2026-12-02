@@ -333,13 +333,13 @@ const REC = (() => {
   // 구글 시트에 쌓인 내 기록을 받아 이 크롬북의 기록과 합칩니다 (별·점수는 더 높은 값, 배지는 먼저 받은 날)
   const dayOf = t => { const d = new Date(t); if (isNaN(d)) return null;
     return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
-  let syncP = null, syncedFor = null;
+  let syncedFor = null;
   function syncMine(){
     if (!SHEET || !me || me.guest) return Promise.resolve(false);
     const id = idOf(me);
-    if (syncedFor === id) return syncP;
+    if (syncedFor === id) return Promise.resolve(false);   // 한 번만 불러옵니다 (다시 그리기가 되풀이되지 않도록)
     syncedFor = id;
-    return syncP = (async () => {
+    return (async () => {
       try {
         const q = new URLSearchParams({action:'mine', cls: me.cls || '', num: me.num, name: me.name});
         const j = await (await fetch(SHEET + (SHEET.includes('?') ? '&' : '?') + q)).json();
