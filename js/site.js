@@ -254,8 +254,6 @@ const REC = (() => {
     {id:'balloon',  icon:'🎈', name:'풍선 사냥꾼',   desc:'풍선 게임에서 20개 터뜨리기',         test:r => (r.games.balloon||0) >= 20},
     {id:'mole',     icon:'🔨', name:'두더지 잡이',   desc:'두더지 게임에서 20마리 잡기',         test:r => (r.games.mole||0) >= 20},
     {id:'train',    icon:'🚂', name:'꼬마 기관사',   desc:'낱말 기차에서 10칸 보내기',           test:r => (r.games.train||0) >= 10},
-    {id:'streak3',  icon:'🔥', name:'3일 연속',      desc:'3일 연달아 연습하기',                 test:r => streak(r.days) >= 3},
-    {id:'days7',    icon:'📅', name:'꾸준왕',        desc:'7일 넘게 연습하기',                   test:r => r.days.length >= 7},
   ];
   function streak(days){
     if (!days.length) return 0;
@@ -677,7 +675,6 @@ function renderRecords(){
       <div class="rec-who"><span class="avatar">${esc(me.name.slice(-2))}</span><div><b>${esc(me.num)}번 ${esc(me.name)}</b><small>${esc(me.cls || KB_CONFIG.CLASS_NAME || '')}</small></div></div>
       <div class="rec-nums">
         <div><b>${r.days.length}</b><small>연습한 날</small></div>
-        <div><b>🔥 ${REC.streak(r.days)}</b><small>연속</small></div>
         <div><b>${got}<span>/${REC.BADGES.length}</span></b><small>배지</small></div>
         <div><b>${r.sessions}</b><small>연습 횟수</small></div>
       </div>
