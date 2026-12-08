@@ -120,7 +120,7 @@ function render(){
 }
 
 // ================= 🎯 학생 미션 현황 =================
-// 학생 화면(js/site.js)의 배지 14개와 같은 조건입니다. 조건을 바꾸면 두 곳을 함께 고쳐 주세요.
+// 학생 화면(js/site.js)의 배지 12개와 같은 조건입니다. 조건을 바꾸면 두 곳을 함께 고쳐 주세요.
 const MISSIONS = [
   {id:'first',    icon:'🌱', name:'첫걸음',            desc:'처음으로 연습을 끝냈어요',              test:r => r.sessions >= 1},
   {id:'home',     icon:'🏠', name:'기본자리 박사',      desc:'자리 연습 1~3단계에서 모두 별 3개',     test:r => [0,1,2].every(i => r.practice[i] >= 3)},
@@ -134,22 +134,15 @@ const MISSIONS = [
   {id:'balloon',  icon:'🎈', name:'풍선 사냥꾼',        desc:'풍선 게임에서 20개 터뜨리기',           test:r => (r.games.balloon||0) >= 20},
   {id:'mole',     icon:'🔨', name:'두더지 잡이',        desc:'두더지 게임에서 20마리 잡기',           test:r => (r.games.mole||0) >= 20},
   {id:'train',    icon:'🚂', name:'꼬마 기관사',        desc:'낱말 기차에서 10칸 보내기',             test:r => (r.games.train||0) >= 10},
-  {id:'streak3',  icon:'🔥', name:'3일 연속',           desc:'3일 연달아 연습하기',                   test:r => r.maxStreak >= 3},
-  {id:'days7',    icon:'📅', name:'꾸준왕',             desc:'7일 넘게 연습하기',                     test:r => r.days.length >= 7},
 ];
 const ymd = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
 // 한 학생의 모든 기록을 시간 순서로 쌓으며, 미션을 처음 이룬 날을 찾습니다
 function missionsOf(recs){
-  const s = {sessions:0, practice:{}, words:{}, games:{}, perfect:0, days:[], maxStreak:0}, got = {};
-  let run = 0, prev = null;
+  const s = {sessions:0, practice:{}, words:{}, games:{}, perfect:0, days:[]}, got = {};
   recs.slice().sort((a,b) => new Date(a.time) - new Date(b.time)).forEach(x => {
     const d = ymd(x.time), st = +x.stage, stars = +x.stars || 0;
     s.sessions++;
-    if (!s.days.includes(d)){
-      s.days.push(d);
-      const gap = prev ? Math.round((new Date(d) - new Date(prev)) / 864e5) : 0;
-      run = gap === 1 ? run + 1 : 1; prev = d; s.maxStreak = Math.max(s.maxStreak, run);
-    }
+    if (!s.days.includes(d)) s.days.push(d);
     if (x.activity === 'practice') s.practice[st] = Math.max(s.practice[st] || 0, stars);
     else if (x.activity === 'words') s.words[st] = Math.max(s.words[st] || 0, stars);
     else if (x.activity) s.games[x.activity] = Math.max(s.games[x.activity] || 0, +x.score || 0);
